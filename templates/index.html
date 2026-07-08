@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TallyLane — Vehicle Counter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<div class="lane" aria-hidden="true">
+  <div class="lane__dash"></div>
+  <div class="lane__blip lane__blip--bike">🏍</div>
+  <div class="lane__blip lane__blip--car">🚗</div>
+</div>
+
+<header class="topbar">
+  <div class="topbar__brand">
+    <span class="topbar__mark">＋</span>
+    <span class="topbar__name">Tally<em>Lane</em></span>
+  </div>
+  <p class="topbar__tag">Drop a video. Draw a line. Watch it count.</p>
+</header>
+
+<main class="stage">
+
+  <!-- STEP 1: Upload -->
+  <section class="panel panel--upload" id="uploadPanel">
+    <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload a video">
+      <div class="dropzone__icon">⇪</div>
+      <p class="dropzone__title">Drop your video here</p>
+      <p class="dropzone__sub">or click to browse · MP4, MOV, AVI, MKV, WEBM</p>
+      <input type="file" id="fileInput" accept="video/*" hidden>
+    </div>
+    <p class="filepick" id="filePickLabel"></p>
+  </section>
+
+  <!-- STEP 2: Settings -->
+  <section class="panel panel--settings" id="settingsPanel">
+    <h2 class="panel__title">Counting</h2>
+
+    <div class="field">
+      <label class="field__label">Orientation</label>
+      <div class="toggle" id="orientationToggle">
+        <button class="toggle__opt is-active" data-value="horizontal" type="button">Horizontal</button>
+        <button class="toggle__opt" data-value="vertical" type="button">Vertical</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field__label">Line position <span class="field__value" id="linePosVal">50%</span></label>
+      <input type="range" id="linePos" min="5" max="95" value="50" class="slider">
+    </div>
+
+    <h2 class="panel__title panel__title--spaced">Detection</h2>
+
+    <div class="field">
+      <label class="field__label">Model</label>
+      <div class="toggle toggle--three" id="modelToggle">
+        <button class="toggle__opt is-active" data-value="yolov8n.pt" type="button">Fast</button>
+        <button class="toggle__opt" data-value="yolov8s.pt" type="button">Balanced</button>
+        <button class="toggle__opt" data-value="yolov8m.pt" type="button">Accurate</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field__label">Confidence threshold <span class="field__value" id="confVal">0.35</span></label>
+      <input type="range" id="conf" min="10" max="80" value="35" class="slider">
+    </div>
+
+    <button class="btn btn--primary" id="startBtn" disabled>Start counting</button>
+  </section>
+
+  <!-- STEP 3: Progress -->
+  <section class="panel panel--progress is-hidden" id="progressPanel">
+    <h2 class="panel__title">Processing</h2>
+    <p class="progress__status" id="progressStatus">Queued…</p>
+    <div class="progressbar">
+      <div class="progressbar__fill" id="progressFill" style="width:0%"></div>
+    </div>
+    <div class="progress__meta">
+      <span id="progressPct">0%</span>
+      <span id="progressFrames"></span>
+    </div>
+    <div class="live-counts">
+      <div class="live-count live-count--bike">
+        <span class="live-count__label">Bikes</span>
+        <span class="live-count__num" id="liveBike">0</span>
+      </div>
+      <div class="live-count live-count--car">
+        <span class="live-count__label">Cars</span>
+        <span class="live-count__num" id="liveCar">0</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- STEP 4: Results -->
+  <section class="panel panel--results is-hidden" id="resultsPanel">
+    <h2 class="panel__title">Final tally</h2>
+    <div class="odometers">
+      <div class="odometer odometer--bike">
+        <span class="odometer__label">🏍 Bikes</span>
+        <span class="odometer__num" id="finalBike">000</span>
+      </div>
+      <div class="odometer odometer--car">
+        <span class="odometer__label">🚗 Cars</span>
+        <span class="odometer__num" id="finalCar">000</span>
+      </div>
+    </div>
+
+    <video class="preview" id="previewVideo" controls playsinline></video>
+
+    <div class="results__actions">
+      <a class="btn btn--primary" id="downloadBtn" href="#" download>Download annotated video</a>
+      <button class="btn btn--ghost" id="resetBtn" type="button">Count another video</button>
+    </div>
+  </section>
+
+  <section class="panel panel--error is-hidden" id="errorPanel">
+    <h2 class="panel__title">Something went wrong</h2>
+    <p class="error__msg" id="errorMsg"></p>
+    <button class="btn btn--ghost" id="errorResetBtn" type="button">Try again</button>
+  </section>
+
+</main>
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
