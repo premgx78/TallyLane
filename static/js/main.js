@@ -104,18 +104,67 @@
   });
 
   sourceVideo.addEventListener("seeked", () => {
-    ctx.drawImage(sourceVideo, 0, 0, canvas.width, canvas.height);
-    baseImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    frameReady = true;
-    filePickLabel.textContent = `${selectedFile.name} · ${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`;
-    linesPanel.classList.remove("is-hidden");
-    settingsPanel.classList.remove("is-hidden");
-    redraw();
+    captureFrame();
   });
 
   sourceVideo.addEventListener("error", () => {
     filePickLabel.textContent = "Couldn't read that video file — try a different one.";
   });
+
+  function waitPainted() {
+    // Some browsers (notably Safari) fire "seeked" before the decoded
+    // frame is actually available to drawImage. A couple of animation
+    // frames is enough for it to catch up.
+    return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }
+
+  function isLikelyBlank(imageData) {
+    const data = imageData.data;
+    const samples = 200;
+    const step = Math.max(4, Math.floor(data.length / 4 / samples) * 4);
+    let first = null;
+    for (let i = 0; i < data.length; i += step) {
+      const px = [data[i], data[i + 1], data[i + 2]];
+      if (first === null) {
+        first = px;
+        continue;
+      }
+      if (Math.abs(px[0] - first[0]) > 6 || Math.abs(px[1] - first[1]) > 6 || Math.abs(px[2] - first[2]) > 6) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  async function captureFrame() {
+    await waitPainted();
+    ctx.drawImage(sourceVideo, 0, 0, canvas.width, canvas.height);
+    let data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+    if (isLikelyBlank(data)) {
+      // Fallback: seeking gave us nothing decoded yet. Briefly play the
+      // video (muted, so autoplay is allowed) and grab a frame from live
+      // playback instead, which is far more reliably decoded.
+      try {
+        sourceVideo.muted = true;
+        await sourceVideo.play();
+        await new Promise((r) => setTimeout(r, 200));
+        sourceVideo.pause();
+      } catch (e) {
+        // Autoplay blocked or similar — fall through and use whatever we have.
+      }
+      await waitPainted();
+      ctx.drawImage(sourceVideo, 0, 0, canvas.width, canvas.height);
+      data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    }
+
+    baseImageData = data;
+    frameReady = true;
+    filePickLabel.textContent = `${selectedFile.name} · ${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`;
+    linesPanel.classList.remove("is-hidden");
+    settingsPanel.classList.remove("is-hidden");
+    redraw();
+  }
 
   // ---- Canvas line drawing ----
 
