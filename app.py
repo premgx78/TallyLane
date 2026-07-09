@@ -15,6 +15,7 @@ Then open http://localhost:5000
 """
 
 import os
+import json
 import time
 import uuid
 import queue
@@ -59,7 +60,7 @@ def run_job(job_id):
         job["status"] = "processing"
 
     try:
-        def on_progress(frame_count, total_frames, counts):
+        def on_progress(frame_count, total_frames, counts, by_line):
             with jobs_lock:
                 job["frame_count"] = frame_count
                 job["total_frames"] = total_frames
@@ -67,6 +68,7 @@ def run_job(job_id):
                     99.0, job.get("progress", 0) + 0.2
                 )
                 job["counts"] = counts
+                job["by_line"] = by_line
 
         process_video(
             video_path=job["input_path"],
@@ -129,12 +131,34 @@ def upload():
     output_path = OUTPUT_DIR / f"{job_id}_annotated.mp4"
     file.save(input_path)
 
+    raw_lines = request.form.get("lines", "[]")
+    try:
+        parsed_lines = json.loads(raw_lines)
+    except json.JSONDecodeError:
+        return jsonify({"error": "Malformed lines payload"}), 400
+
+    if not isinstance(parsed_lines, list) or len(parsed_lines) == 0:
+        return jsonify({"error": "Draw at least one counting line before starting."}), 400
+
+    lines = []
+    for i, ln in enumerate(parsed_lines):
+        try:
+            p1 = [int(ln["p1"][0]), int(ln["p1"][1])]
+            p2 = [int(ln["p2"][0]), int(ln["p2"][1])]
+        except (KeyError, IndexError, TypeError, ValueError):
+            return jsonify({"error": f"Malformed line at index {i}"}), 400
+        lines.append({
+            "id": f"line{i + 1}",
+            "label": str(ln.get("label") or f"Line {i + 1}")[:40],
+            "p1": p1,
+            "p2": p2,
+        })
+
     params = dict(DEFAULT_PARAMS)
     params["model"] = request.form.get("model", params["model"])
     params["conf"] = float(request.form.get("conf", params["conf"]))
     params["imgsz"] = int(request.form.get("imgsz", params["imgsz"]))
-    params["orientation"] = request.form.get("orientation", params["orientation"])
-    params["line_pos"] = float(request.form.get("line_pos", params["line_pos"]))
+    params["lines"] = lines
 
     with jobs_lock:
         jobs[job_id] = {
@@ -143,6 +167,8 @@ def upload():
             "frame_count": 0,
             "total_frames": 0,
             "counts": {"Bike": 0, "Car": 0},
+            "by_line": {ln["id"]: {"Bike": 0, "Car": 0} for ln in lines},
+            "line_labels": {ln["id"]: ln["label"] for ln in lines},
             "input_path": input_path,
             "output_path": output_path,
             "params": params,
@@ -167,6 +193,8 @@ def status(job_id):
             "frame_count": job["frame_count"],
             "total_frames": job["total_frames"],
             "counts": job["counts"],
+            "by_line": job["by_line"],
+            "line_labels": job["line_labels"],
             "error": job["error"],
         })
 
@@ -192,4 +220,5 @@ def preview(job_id):
 
 
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0", port=5001, threaded=True)
+    port = int(os.environ.get("PORT", 5001))
+    app.run(debug=True, host="0.0.0.0", port=port, threaded=True)

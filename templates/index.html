@@ -21,7 +21,7 @@
     <span class="topbar__mark">＋</span>
     <span class="topbar__name">Tally<em>Lane</em></span>
   </div>
-  <p class="topbar__tag">Drop a video. Draw a line. Watch it count.</p>
+  <p class="topbar__tag">Drop a video. Draw a line per approach. Watch it count.</p>
 </header>
 
 <main class="stage">
@@ -37,24 +37,30 @@
     <p class="filepick" id="filePickLabel"></p>
   </section>
 
-  <!-- STEP 2: Settings -->
-  <section class="panel panel--settings" id="settingsPanel">
-    <h2 class="panel__title">Counting</h2>
+  <!-- STEP 2: Line editor -->
+  <section class="panel panel--lines is-hidden" id="linesPanel">
+    <h2 class="panel__title">Counting lines</h2>
+    <p class="lines__help">
+      Click two points to draw a line across one road or approach. Add one
+      line per direction — junctions with several arms need several lines.
+    </p>
 
-    <div class="field">
-      <label class="field__label">Orientation</label>
-      <div class="toggle" id="orientationToggle">
-        <button class="toggle__opt is-active" data-value="horizontal" type="button">Horizontal</button>
-        <button class="toggle__opt" data-value="vertical" type="button">Vertical</button>
-      </div>
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="frameCanvas"></canvas>
     </div>
+    <p class="lines__hint" id="linesHint">Click a point to start a line.</p>
 
-    <div class="field">
-      <label class="field__label">Line position <span class="field__value" id="linePosVal">50%</span></label>
-      <input type="range" id="linePos" min="5" max="95" value="50" class="slider">
+    <div class="lines-list" id="linesList"></div>
+
+    <div class="lines__actions">
+      <button class="btn btn--ghost btn--inline" id="undoLineBtn" type="button">Undo last line</button>
+      <button class="btn btn--ghost btn--inline" id="clearLinesBtn" type="button">Clear all</button>
     </div>
+  </section>
 
-    <h2 class="panel__title panel__title--spaced">Detection</h2>
+  <!-- STEP 3: Settings -->
+  <section class="panel panel--settings is-hidden" id="settingsPanel">
+    <h2 class="panel__title">Detection</h2>
 
     <div class="field">
       <label class="field__label">Model</label>
@@ -73,7 +79,7 @@
     <button class="btn btn--primary" id="startBtn" disabled>Start counting</button>
   </section>
 
-  <!-- STEP 3: Progress -->
+  <!-- STEP 4: Progress -->
   <section class="panel panel--progress is-hidden" id="progressPanel">
     <h2 class="panel__title">Processing</h2>
     <p class="progress__status" id="progressStatus">Queued…</p>
@@ -96,7 +102,7 @@
     </div>
   </section>
 
-  <!-- STEP 4: Results -->
+  <!-- STEP 5: Results -->
   <section class="panel panel--results is-hidden" id="resultsPanel">
     <h2 class="panel__title">Final tally</h2>
     <div class="odometers">
@@ -109,6 +115,8 @@
         <span class="odometer__num" id="finalCar">000</span>
       </div>
     </div>
+
+    <div class="by-line" id="byLine"></div>
 
     <video class="preview" id="previewVideo" controls playsinline></video>
 
@@ -125,6 +133,8 @@
   </section>
 
 </main>
+
+<video id="sourceVideo" style="display:none" muted playsinline></video>
 
 <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 </body>
